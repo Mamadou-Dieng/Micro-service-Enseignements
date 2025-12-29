@@ -1,0 +1,355 @@
+version: '3.8'
+
+services:
+  # MySQL Databases
+  mysql-auth:
+    image: mysql:8.0
+    container_name: mysql-auth
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: auth_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-auth-data:/var/lib/mysql
+    networks:
+      - uasz-network
+    restart: on-failure
+
+  mysql-parametres:
+    image: mysql:8.0
+    container_name: mysql-parametres
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: parametres_db
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql-parametres-data:/var/lib/mysql
+    networks:
+      - uasz-network
+    restart: on-failure
+
+  mysql-enseignants:
+    image: mysql:8.0
+    container_name: mysql-enseignants
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: enseignants_db
+    ports:
+      - "3309:3306"
+    volumes:
+      - mysql-enseignants-data:/var/lib/mysql
+    networks:
+      - uasz-network
+    restart: on-failure
+
+  mysql-infrastructure:
+    image: mysql:8.0
+    container_name: mysql-infrastructure
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: infrastructure_db
+    ports:
+      - "3310:3306"
+    volumes:
+      - mysql-infrastructure-data:/var/lib/mysql
+    networks:
+      - uasz-network
+    restart: on-failure
+
+  mysql-pedagogique:
+    image: mysql:8.0
+    container_name: mysql-pedagogique
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: pedagogique_db
+    ports:
+      - "3311:3306"
+    volumes:
+      - mysql-pedagogique-data:/var/lib/mysql
+    networks:
+      - uasz-network
+    restart: on-failure
+
+  mysql-planning:
+    image: mysql:8.0
+    container_name: mysql-planning
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: planning_db
+    ports:
+      - "3312:3306"
+    volumes:
+      - mysql-planning-data:/var/lib/mysql
+    networks:
+      - uasz-network
+    restart: on-failure
+
+  mysql-notifications:
+    image: mysql:8.0
+    container_name: mysql-notifications
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: notifications_db
+    ports:
+      - "3313:3306"
+    volumes:
+      - mysql-notifications-data:/var/lib/mysql
+    networks:
+      - uasz-network
+    restart: on-failure
+
+  # Config Server
+  config-server:
+    build: ./config-server
+    container_name: config-server
+    ports:
+      - "8888:8888"
+    networks:
+      - uasz-network
+    environment:
+      - SPRING_PROFILES_ACTIVE=native
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8888/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: on-failure
+
+  # Discovery Service (Eureka)
+  discovery-service:
+    build: ./discovery-service
+    container_name: discovery-service
+    ports:
+      - "8761:8761"
+    networks:
+      - uasz-network
+    depends_on:
+      config-server:
+        condition: service_healthy
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://config-server:8888
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8761/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: on-failure
+
+  # Gateway Service
+  gateway-service:
+    build: ./gateway-service
+    container_name: gateway-service
+    ports:
+      - "8080:8080"
+    networks:
+      - uasz-network
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://config-server:8888
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    restart: on-failure
+
+  # Auth Service
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    ports:
+      - "8081:8081"
+    networks:
+      - uasz-network
+    depends_on:
+      mysql-auth:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-auth:3306/auth_db
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    restart: on-failure
+
+  # Service Parametres
+  service-parametres:
+    build: ./service-parametres
+    container_name: service-parametres
+    ports:
+      - "8082:8082"
+    networks:
+      - uasz-network
+    depends_on:
+      mysql-parametres:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-parametres:3306/parametres_db
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+      - AUTH_SERVICE_URL=http://auth-service:8081
+      - NOTIFICATIONS_SERVICE_URL=http://service-notifications:8087
+    restart: on-failure
+
+  # Service Enseignants
+  service-enseignants:
+    build: ./service-enseignants
+    container_name: service-enseignants
+    ports:
+      - "8083:8083"
+    networks:
+      - uasz-network
+    depends_on:
+      mysql-enseignants:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-enseignants:3306/enseignants_db
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    restart: on-failure
+
+  # Service Infrastructure
+  service-infrastructure:
+    build: ./service-infrastructure
+    container_name: service-infrastructure
+    ports:
+      - "8084:8084"
+    networks:
+      - uasz-network
+    depends_on:
+      mysql-infrastructure:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-infrastructure:3306/infrastructure_db
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    restart: on-failure
+
+  # Service Gestion Pedagogique
+  service-gestion-pedagogique:
+    build: ./service-gestion-pedagogique
+    container_name: service-gestion-pedagogique
+    ports:
+      - "8085:8085"
+    networks:
+      - uasz-network
+    depends_on:
+      mysql-pedagogique:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      service-parametres:
+        condition: service_started
+      service-enseignants:
+        condition: service_started
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-pedagogique:3306/pedagogique_db
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    restart: on-failure
+
+  # Service Planification Suivi
+  service-planification-suivi:
+    build: ./service-planification-suivi
+    container_name: service-planification-suivi
+    ports:
+      - "8086:8086"
+    networks:
+      - uasz-network
+    depends_on:
+      mysql-planning:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      service-parametres:
+        condition: service_started
+      service-enseignants:
+        condition: service_started
+      service-infrastructure:
+        condition: service_started
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-planning:3306/planning_db
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    restart: on-failure
+
+  # Service Notifications
+  service-notifications:
+    build: ./service-notifications
+    container_name: service-notifications
+    ports:
+      - "8087:8087"
+    networks:
+      - uasz-network
+    depends_on:
+      mysql-notifications:
+        condition: service_started
+      config-server:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-notifications:3306/notifications_db
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    restart: on-failure
+
+  # Frontend React (commenté car non encore créé)
+  # frontend-react:
+  #   build:
+  #     context: ./frontend-react
+  #     dockerfile: Dockerfile
+  #   container_name: frontend-react
+  #   ports:
+  #     - "3000:3000"
+  #   environment:
+  #     - REACT_APP_API_GATEWAY=http://localhost:8080
+  #   depends_on:
+  #     - gateway-service
+  #   networks:
+  #     - uasz-network
+  #   restart: unless-stopped
+
+networks:
+  uasz-network:
+    driver: bridge
+
+volumes:
+  mysql-auth-data:
+  mysql-parametres-data:
+  mysql-enseignants-data:
+  mysql-infrastructure-data:
+  mysql-pedagogique-data:
+  mysql-planning-data:
+  mysql-notifications-data:

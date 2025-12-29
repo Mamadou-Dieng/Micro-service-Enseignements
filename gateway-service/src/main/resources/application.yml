@@ -1,0 +1,115 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway-service
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      httpclient:
+        connect-timeout: 5000
+        response-timeout: 30s
+        pool:
+          type: elastic
+          max-idle-time: 30s
+          max-connections: 100
+      routes:
+        # Auth Service
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - JwtAuthenticationFilter
+          # JwtAuthenticationFilter ignorera automatiquement login/register/forgot-password/test-public
+
+        # Service Parametres
+        - id: service-parametres
+          uri: lb://service-parametres
+          predicates:
+            - Path=/api/parametres/**
+          filters:
+            - JwtAuthenticationFilter
+
+        # Service Enseignants
+        - id: service-enseignants
+          uri: lb://service-enseignants
+          predicates:
+            - Path=/api/enseignants/**
+          filters:
+            - JwtAuthenticationFilter
+
+        # Service Infrastructure
+        - id: service-infrastructure
+          uri: lb://service-infrastructure
+          predicates:
+            - Path=/api/infrastructure/**
+          filters:
+            - JwtAuthenticationFilter
+
+        # Service Gestion Pedagogique
+        - id: service-gestion-pedagogique
+          uri: lb://service-gestion-pedagogique
+          predicates:
+            - Path=/api/pedagogie/**
+          filters:
+            - JwtAuthenticationFilter
+
+        # Service Planification Suivi
+        - id: service-planification-suivi
+          uri: lb://service-planification-suivi
+          predicates:
+            - Path=/api/planification/**
+          filters:
+            - JwtAuthenticationFilter
+
+        # Service Notifications
+        - id: service-notifications
+          uri: lb://service-notifications
+          predicates:
+            - Path=/api/notifications/**
+          filters:
+            - JwtAuthenticationFilter
+
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: "http://localhost:5173"
+            allowed-methods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowed-headers: "*"
+            allow-credentials: true
+    loadbalancer:
+      cache:
+        enabled: true
+        ttl: 15s
+        capacity: 1024
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    fetch-registry: true
+    register-with-eureka: true
+  instance:
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+jwt:
+  secret: uasz-gestion-enseignements-secret-key-2024-very-secure-and-long-minimum-256-bits
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"

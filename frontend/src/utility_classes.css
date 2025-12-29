@@ -1,0 +1,126 @@
+/* ============================================
+   PREMIUM UTILITY CLASSES
+   ============================================ */
+
+/* Mesh Gradient Backgrounds */
+.mesh-gradient-primary {
+    background: var(--grad-mesh-uasz);
+}
+
+.mesh-gradient-infra {
+    background: var(--grad-mesh-infra);
+}
+
+.mesh-gradient-pedagogie {
+    background: var(--grad-mesh-pedagogie);
+}
+
+.mesh-gradient-planif {
+    background: var(--grad-mesh-planif);
+}
+
+.mesh-gradient-accent {
+    background: var(--grad-mesh-accent);
+}
+
+.mesh-gradient-iridescent {
+    background: var(--grad-iridescent);
+    background-size: 200% 200%;
+    animation: gradientMove 8s ease infinite;
+}
+
+/* Glassmorphism Utilities */
+.glass-light {
+    background: var(--glass-bg-light);
+    backdrop-filter: var(--glass-blur-light);
+    -webkit-backdrop-filter: var(--glass-blur-light);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+}
+
+.glass-heavy {
+    background: var(--glass-bg-heavy);
+    backdrop-filter: var(--glass-blur-intense);
+    -webkit-backdrop-filter: var(--glass-blur-intense);
+    border: 1px solid var(--glass-border-heavy);
+    box-shadow: var(--shadow-layered-md);
+}
+
+/* Glow Effects */
+.glow-primary {
+    box-shadow: var(--shadow-glow-primary);
+}
+
+.glow-accent {
+    box-shadow: var(--shadow-glow-accent);
+}
+
+/* Hover Animations */
+.hover-lift {
+    transition: var(--transition-smooth);
+}
+
+.hover-lift:hover {
+    transform: translateY(-8px) scale(1.02);
+    box-shadow: var(--shadow-layered-lg);
+}
+
+/* Gradient Text */
+.text-gradient-primary {
+    background: var(--text-gradient-primary);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-weight: 700;
+}
+
+.text-gradient-accent {
+    background: var(--text-gradient-accent);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-weight: 700;
+}
+
+/* Border Iridescent */
+.border-iridescent {
+    position: relative;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+.border-iridescent::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    right: -2px;
+    bottom: -2px;
+    background: var(--grad-iridescent);
+    border-radius: inherit;
+    z-index: -1;
+    opacity: 0.7;
+    transition: var(--transition-base);
+}
+
+.border-iridescent:hover::before {
+    opacity: 1;
+    filter: brightness(1.2);
+}
+
+/* Floating Animation */
+@keyframes float-smooth {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+.animate-float-smooth {
+    animation: float-smooth 3s ease-in-out infinite;
+}
